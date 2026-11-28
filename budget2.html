@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<title>Pocket Budget</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+/* Layout: one narrow column built for a phone. Month switcher, a single balance card, an add-expense row, then the month's list. */
+:root {
+  --bg: #f3f6f4;
+  --surface: #ffffff;
+  --fg: #14211c;
+  --muted: #5a6a64;
+  --line: #dce4e0;
+  --accent: #0f6b57;
+  --accent-fg: #ffffff;
+  --bad: #b3261e;
+  --track: #e2e9e5;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-num: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1412;
+    --surface: #17211d;
+    --fg: #e8efec;
+    --muted: #9aaaa3;
+    --line: #26332e;
+    --accent: #4cc2a3;
+    --accent-fg: #06201a;
+    --bad: #ff8d84;
+    --track: #25322d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1412;
+  --surface: #17211d;
+  --fg: #e8efec;
+  --muted: #9aaaa3;
+  --line: #26332e;
+  --accent: #4cc2a3;
+  --accent-fg: #06201a;
+  --bad: #ff8d84;
+  --track: #25322d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+  padding-block: 12px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.top h1 { margin: 0; font-family: var(--font-num); font-weight: 600; font-size: 1.15rem; text-align: center; flex: 1; }
+.nav { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); font-size: 1.3rem; line-height: 1; }
+.nav:disabled { opacity: .35; cursor: default; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.label { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.big { font-family: var(--font-num); font-weight: 600; font-size: 2.8rem; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.big.over { color: var(--bad); }
+.meta { color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .25s ease; }
+.bar.over > span { background: var(--bad); }
+.linkbtn { align-self: flex-start; background: none; border: 0; padding: 8px 0; color: var(--accent); font-weight: 500; min-height: 44px; }
+
+.row { display: flex; gap: 8px; }
+.field { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; font-variant-numeric: tabular-nums; }
+.btn { height: 48px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-fg); font-weight: 600; white-space: nowrap; }
+.btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); font-weight: 500; }
+
+form.add { display: flex; flex-direction: column; gap: 8px; }
+form.add .row .amt { flex: 0 0 38%; }
+
+.list { display: flex; flex-direction: column; }
+.list h2 { margin: 6px 0 4px; }
+.item { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.item:first-of-type { border-top: 0; }
+.item .what { flex: 1; min-width: 0; }
+.item .note { overflow-wrap: anywhere; }
+.item .when { font-size: .82rem; color: var(--muted); }
+.item .amount { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.del { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: 1.3rem; }
+.empty { color: var(--muted); padding: 10px 0; }
+
+.status { color: var(--muted); font-size: .82rem; text-align: center; margin: 4px 0 0; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 14px; border-radius: 10px; display: flex; align-items: center; gap: 12px; font-size: .95rem; z-index: 20; max-width: calc(100% - 32px); }
+#toast button { background: none; border: 0; color: inherit; font-weight: 600; text-decoration: underline; padding: 6px; }
+@media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
+</style>
+
+</head>
+<body>
+<main>
+  <header class="top">
+    <button class="nav" id="prev" type="button" aria-label="Previous month">‹</button>
+    <h1 id="monthLabel"></h1>
+    <button class="nav" id="next" type="button" aria-label="Next month">›</button>
+  </header>
+
+  <section class="card" id="setup" hidden>
+    <label class="label" for="startInput" id="startLabel">Starting balance</label>
+    <div class="row">
+      <input class="field" id="startInput" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+      <button class="btn" id="startSave" type="button">Save</button>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="carry" type="button" hidden></button>
+      <button class="btn ghost" id="startCancel" type="button" hidden>Cancel</button>
+    </div>
+  </section>
+
+  <section class="card" id="summary" hidden>
+    <span class="label">Left this month</span>
+    <div class="big" id="remaining">$0.00</div>
+    <div class="bar" id="bar" role="presentation"><span id="barFill"></span></div>
+    <div class="meta" id="meta"></div>
+    <button class="linkbtn" id="editStart" type="button">Edit starting balance</button>
+  </section>
+
+  <form class="add" id="addForm" hidden>
+    <div class="row">
+      <input class="field amt" id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="$ Price" aria-label="Price">
+      <input class="field" id="note" type="text" autocomplete="off" placeholder="What for (optional)" aria-label="What it was for">
+    </div>
+    <button class="btn" type="submit">Subtract</button>
+  </form>
+
+  <section class="list" id="listWrap" hidden>
+    <span class="label">This month</span>
+    <div id="list"></div>
+  </section>
+
+  <p class="status" id="status">Saved on this device only.</p>
+  <p class="status">On iPhone: tap Share, then Add to Home Screen.</p>
+</main>
+
+<div id="toast" hidden><span id="toastMsg"></span><button type="button" id="undo">Undo</button></div>
+
+<script>
+(function () {
+  var KEY = "pocket-budget-v1";
+  var state = { months: {} };
+  var editing = false;
+  var lastDeleted = null;
+  var toastTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function monthKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function shift(key, n) { var p = key.split("-"); return monthKey(new Date(+p[0], +p[1] - 1 + n, 1)); }
+  function label(key) { var p = key.split("-"); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }); }
+  var nowKey = monthKey(new Date());
+  var ym = nowKey;
+
+  function fmt(c) { return (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }); }
+  function parse(s) {
+    var n = parseFloat(String(s).replace(/[^0-9.]/g, ""));
+    if (!isFinite(n) || n < 0) return null;
+    return Math.round(n * 100);
+  }
+  function spent(m) { return (m.expenses || []).reduce(function (a, e) { return a + e.c; }, 0); }
+  function hasStart(m) { return m && typeof m.start === "number"; }
+
+  /* storage */
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { var d = JSON.parse(raw); if (d && d.months) state = d; }
+    } catch (e) {}
+  }
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  var ref = null, writing = false, dirty = false;
+  function setStatus(kind) {
+    $("status").textContent = kind === "cloud"
+      ? "Saved to your Claude account, private to you."
+      : "Saved on this device only.";
+  }
+  function flush() {
+    if (!ref || writing || !dirty) return;
+    writing = true; dirty = false;
+    ref.set(clone(state)).then(function () { setStatus("cloud"); }, function () { setStatus("local"); })
+      .then(function () { writing = false; if (dirty) flush(); });
+  }
+  function save() { saveLocal(); dirty = true; flush(); }
+
+  /* render */
+  function render() {
+    var m = state.months[ym];
+    var start = hasStart(m);
+    $("monthLabel").textContent = label(ym);
+
+    var showSetup = !start || editing;
+    $("setup").hidden = !showSetup;
+    $("summary").hidden = showSetup;
+    $("addForm").hidden = !start;
+    $("listWrap").hidden = !start;
+
+    if (showSetup) {
+      $("startLabel").textContent = "Starting balance for " + label(ym).split(" ")[0];
+      var inp = $("startInput");
+      if (document.activeElement !== inp) inp.value = start ? (m.start / 100).toFixed(2) : "";
+      $("startCancel").hidden = !editing;
+      var prev = state.months[shift(ym, -1)];
+      var carry = $("carry");
+      if (!start && hasStart(prev)) {
+        carry.hidden = false;
+        carry.textContent = "Carry over last month's balance (" + fmt(prev.start - spent(prev)) + ")";
+        carry.dataset.c = String(prev.start - spent(prev));
+      } else { carry.hidden = true; }
+    }
+
+    if (start) {
+      var s = spent(m);
+      var left = m.start - s;
+      var r = $("remaining");
+      r.textContent = fmt(left);
+      r.classList.toggle("over", left < 0);
+      $("meta").textContent = (left < 0 ? "Over budget by " + fmt(-left) + " · " : "") + "Started with " + fmt(m.start) + " · spent " + fmt(s);
+      var pct = m.start > 0 ? Math.min(100, Math.max(0, (s / m.start) * 100)) : (s > 0 ? 100 : 0);
+      $("barFill").style.width = pct + "%";
+      $("bar").classList.toggle("over", left < 0);
+
+      var list = $("list");
+      list.textContent = "";
+      var ex = m.expenses || [];
+      if (!ex.length) {
+        var p = document.createElement("div");
+        p.className = "empty";
+        p.textContent = "Nothing spent yet. Add a price above.";
+        list.appendChild(p);
+      }
+      ex.forEach(function (e) {
+        var row = document.createElement("div"); row.className = "item";
+        var what = document.createElement("div"); what.className = "what";
+        var note = document.createElement("div"); note.className = "note"; note.textContent = e.n || "Expense";
+        var when = document.createElement("div"); when.className = "when";
+        when.textContent = new Date(e.t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        what.appendChild(note); what.appendChild(when);
+        var amt = document.createElement("div"); amt.className = "amount"; amt.textContent = "−" + fmt(e.c);
+        var del = document.createElement("button"); del.type = "button"; del.className = "del";
+        del.setAttribute("aria-label", "Delete " + (e.n || "expense")); del.textContent = "×";
+        del.addEventListener("click", function () { removeExpense(e.id); });
+        row.appendChild(what); row.appendChild(amt); row.appendChild(del);
+        list.appendChild(row);
+      });
+    }
+  }
+
+  /* actions */
+  function ensure() {
+    if (!state.months[ym]) state.months[ym] = { start: null, expenses: [] };
+    if (!state.months[ym].expenses) state.months[ym].expenses = [];
+    return state.months[ym];
+  }
+  function setStart(c) {
+    ensure().start = c;
+    editing = false;
+    save(); render();
+  }
+  function toast(msg, withUndo) {
+    $("toastMsg").textContent = msg;
+    $("undo").hidden = !withUndo;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $("toast").hidden = true; lastDeleted = null; }, 5000);
+  }
+  function removeExpense(id) {
+    var m = state.months[ym];
+    var i = m.expenses.findIndex(function (e) { return e.id === id; });
+    if (i < 0) return;
+    lastDeleted = { ym: ym, item: m.expenses[i], index: i };
+    m.expenses.splice(i, 1);
+    save(); render();
+    toast("Expense removed", true);
+  }
+
+  $("startSave").addEventListener("click", function () {
+    var c = parse($("startInput").value);
+    if (c === null) { $("startInput").focus(); return; }
+    setStart(c);
+  });
+  $("startInput").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("startSave").click(); } });
+  $("carry").addEventListener("click", function () { setStart(parseInt($("carry").dataset.c, 10) || 0); });
+  $("startCancel").addEventListener("click", function () { editing = false; render(); });
+  $("editStart").addEventListener("click", function () { editing = true; render(); $("startInput").focus(); });
+  $("prev").addEventListener("click", function () { ym = shift(ym, -1); editing = false; render(); });
+  $("next").addEventListener("click", function () { ym = shift(ym, 1); editing = false; render(); });
+
+  $("addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = parse($("amount").value);
+    if (c === null || c === 0) { $("amount").focus(); return; }
+    var m = ensure();
+    m.expenses.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c: c, n: $("note").value.trim().slice(0, 80), t: Date.now() });
+    $("amount").value = ""; $("note").value = "";
+    save(); render();
+    $("amount").focus();
+  });
+
+  $("undo").addEventListener("click", function () {
+    if (!lastDeleted) return;
+    var m = state.months[lastDeleted.ym];
+    if (m) { m.expenses.splice(lastDeleted.index, 0, lastDeleted.item); }
+    lastDeleted = null;
+    $("toast").hidden = true;
+    save(); render();
+  });
+
+  /* start */
+  loadLocal();
+  render();
+
+  /* Sync to the viewer's private store when it is available; the page works without it. */
+  (async function () {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      var results = await Promise.all([window.claude.use("user"), window.claude.use("db")]);
+      var user = results[0], db = results[1];
+      if (!user || !db) return;
+      var id = await user.id();
+      if (!id) return;
+      var docRef = db.doc("data/users/" + id + "/budget");
+      ref = docRef;
+      docRef.onSnapshot(function (snap) {
+        if (snap.metadata.hasPendingWrites || writing) return;
+        if (snap.exists) {
+          var d = snap.data();
+          if (d && d.months) { state = clone(d); saveLocal(); render(); setStatus("cloud"); }
+        } else if (!snap.metadata.fromCache) {
+          setStatus("cloud");
+          if (Object.keys(state.months).length) { dirty = true; flush(); }
+        }
+      }, function () { ref = null; setStatus("local"); });
+    } catch (e) { ref = null; }
+  })();
+})();
+</script>
+
+</body>
+</html>
